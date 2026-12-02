@@ -29,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   logo moved to `frontends/nicegui/assets/`.
 
 ### Changed
+- **One start file for Windows (27.11.2026).** `Start.bat` creates the Python environment on the first start, installs
+  the pinned dependencies and opens the browser; NiceGUI is the default, `Start.bat react` builds and starts React.
+  `start_nicegui.bat` and `start_react.bat` only call `Start.bat`.
 - **New, fully invented demo portfolio** (`data/DerKurator_Demo_Portfolio.json`/`.xlsx`): new project and demand names, people, teams, portfolios, business units,
   services and project texts; the ServiceNow table layout, the figures and the intentional data-quality cases stay,
   so every scenario behaves as before. Tests, evaluation cases, mapping files, fixtures and documentation follow.

@@ -414,8 +414,8 @@ scenarios, chat sessions (hashed file names, 24 h retention), snapshots and per-
   dependencies on Python 3.14 for every pull request and push to `main`: lint (`ruff`), the suite with coverage
   (whole app at least 84 %, at least 80 % of the lines a pull request changes, verdict engine 100 %, proposals 90 %,
   security 93 %), a dependency vulnerability scan (warning only, on `main`), and the container image, built and
-  started once per front end, with the smoke test (`scripts/smoke_test.py`) inside it: the app starts headless in
-  TEST/offline mode, answers the health endpoint and signs in with a demo account. On a pull request the jobs
+  started once per front end in TEST/offline mode; `scripts/container_smoke.py` then checks the health endpoint and the
+  sign-in page and signs in with a demo account through the API. On a pull request the jobs
   `neo4j`, `react`, `e2e` and `container` run only when their files changed; documentation-only changes and draft
   pull requests use no minutes. The job `neo4j` runs the tests with the marker `neo4j` (both graph backends with identical
   output) against a `neo4j:5-community` service container.
