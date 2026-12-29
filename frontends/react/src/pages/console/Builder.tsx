@@ -26,7 +26,7 @@ export function Builder({ catalog, continuation, busy, force, setForce, buildOn,
   setForce: (v: boolean) => void;
   buildOn: boolean;
   setBuildOn: (v: boolean) => void;
-  run: (body: RunBody) => void;
+  run: (body: RunBody) => Promise<boolean>; // false: it failed, the text stays
   initial: { action?: string; project?: string; request?: string };
 }) {
   const projects = catalog.projects;
@@ -71,13 +71,12 @@ export function Builder({ catalog, continuation, busy, force, setForce, buildOn,
   const simulate = () => {
     if (!action || !info) return;
     const sent = Object.fromEntries(Object.entries(params).filter(([k, v]) => !k.startsWith("__") && v !== null && v !== undefined && v !== ""));
-    run({ guided: { action, project: needsProject ? project ?? null : null, target: info.target !== "none" ? target : null, params: sent } });
+    void run({ guided: { action, project: needsProject ? project ?? null : null, target: info.target !== "none" ? target : null, params: sent } });
   };
-  const send = () => {
+  const send = async () => {
     const request = text.trim();
     if (request && !busy) {
-      setText("");
-      run({ request });
+      if (await run({ request })) setText((now) => (now.trim() === request ? "" : now)); // typed meanwhile: kept
     }
   };
 
@@ -195,7 +194,7 @@ export function Builder({ catalog, continuation, busy, force, setForce, buildOn,
         <div className="callout tone-warning row" role="status"><Icon name="warning" /><span style={{ color: "var(--dk-text)" }}>Force mode active – quality-gate blocks are ignored; results for blocked projects are indicative only.</span></div>
       )}
       {mode === "Free text" ? (
-        <form className="row" onSubmit={(e) => { e.preventDefault(); send(); }} style={{ alignItems: "flex-end" }}>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); void send(); }} style={{ alignItems: "flex-end" }}>
           <label className="field" style={{ flex: 1 }} htmlFor={`${fieldId}-free`}>
             Describe a change or ask a what-if …
             <input id={`${fieldId}-free`} maxLength={4000} value={text} disabled={!ids.length} onChange={(e) => setText(e.target.value)} />

@@ -152,8 +152,8 @@ class Builder:
         async def send() -> None:
             text = (box.value or "").strip()
             if text and not self.busy:
-                box.value = ""
-                await self.run({"request": text})
+                if await self.run({"request": text}) and (box.value or "").strip() == text:
+                    box.value = ""
 
         with ui.row().classes("w-full items-end no-wrap gap-2"):
             box = ui.input("Describe a change or ask a what-if …", value=self.text).props("outlined maxlength=4000 clearable") \

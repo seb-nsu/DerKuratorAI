@@ -15,6 +15,8 @@ from frontends.nicegui import api, shell
 from frontends.nicegui.components import empty, page_header
 from frontends.nicegui.pages import sign_in
 
+PAGE_TIMEOUT_S = 60  # a page is built before it is sent; NiceGUI's own limit of 3 s turned a slow answer into an error page
+
 ASSETS = Path(__file__).resolve().parent / "assets"  # the logo (favicon)
 
 # page id -> module under frontends.nicegui.pages (same ids as the React routes)
@@ -35,11 +37,11 @@ def _page_renderer(page_id: str):
 def register_pages() -> None:
     app.add_static_files("/assets", str(ASSETS))
 
-    @ui.page("/sign-in", title="Sign in · DerKurator AI")
+    @ui.page("/sign-in", title="Sign in · DerKurator AI", response_timeout=PAGE_TIMEOUT_S)
     async def sign_in_page(next: str | None = None) -> None:
         await sign_in.render(next)
 
-    @ui.page("/", title="DerKurator AI")
+    @ui.page("/", title="DerKurator AI", response_timeout=PAGE_TIMEOUT_S)
     async def home() -> None:
         await shell.frame("overview", {}, _page_renderer("overview"))
 
@@ -50,7 +52,7 @@ def register_pages() -> None:
                 query = {k: v for k, v in request.query_params.items() if v}
                 await shell.frame(pid, query, _page_renderer(pid))
             return page
-        ui.page(f"/{page_id}", title="DerKurator AI")(make(page_id))
+        ui.page(f"/{page_id}", title="DerKurator AI", response_timeout=PAGE_TIMEOUT_S)(make(page_id))
 
 
 def storage_secret() -> str:

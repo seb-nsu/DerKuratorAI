@@ -36,7 +36,7 @@ def css() -> str:
   --dk-page-x: {space['page_x']}; --dk-max-width: {space['max_width']}; --dk-font: {t['font']['family']}; }}
 body.body--dark {{ {_vars(t['dark'])} {_quasar(t['dark'])} }}
 body.body--dark .q-btn.bg-primary {{ color: var(--dk-on-primary) !important; }}
-body {{ background: var(--dk-background); color: var(--dk-text); font-family: var(--dk-font);
+body {{ background: var(--dk-background); color: var(--dk-text); font-family: var(--dk-font); overflow-wrap: break-word;
   {_quasar(t['light'])} }}
 :focus-visible {{ outline: 2px solid var(--dk-focus) !important; outline-offset: 2px; }}
 .dk-page {{ width: 100%; max-width: var(--dk-max-width); margin: 0 auto; padding: 16px var(--dk-page-x) 48px; gap: 16px; }}
@@ -62,6 +62,10 @@ body {{ background: var(--dk-background); color: var(--dk-text); font-family: va
 .dk-subbar {{ border-bottom: 1px solid var(--dk-border); background: var(--dk-surface-raised); }}
 .dk-subbar .dk-badge {{ white-space: nowrap; overflow-wrap: normal; flex-shrink: 0; }}  /* "DEV" never wraps to "DE / V" on a phone */
 .q-btn {{ text-transform: none; }}
+.dk-card .text-caption, .q-btn.w-full .q-btn__content {{ overflow-wrap: anywhere; }}  /* very long names stay in their card */
+/* the hint below a spinner: there from the start, shown after 15 seconds */
+.dk-slow {{ visibility: hidden; height: 0; overflow: hidden; animation: dk-slow 1ms 15s forwards; }}
+@keyframes dk-slow {{ to {{ visibility: visible; height: auto; }} }}
 .dk-grid {{ display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: stretch; }}
 .dk-grid-2 {{ display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: stretch; }}
 .q-table__container {{ background: var(--dk-surface-raised); border-radius: var(--dk-radius-card); }}

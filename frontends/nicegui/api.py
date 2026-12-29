@@ -58,7 +58,7 @@ async def end_session() -> None:
     if token():
         try:
             await request("POST", "/auth/sign-out")
-        except (ApiError, httpx.HTTPError):
+        except ApiError:
             pass  # already invalid or the API is unreachable: the token is forgotten either way
     sign_out()
 
@@ -85,13 +85,20 @@ async def _renew_if_due(path: str) -> None:
     app.storage.user["token"] = answer["access_token"]
 
 
+async def _send(method: str, path: str, **kwargs) -> httpx.Response:
+    try:
+        async with _client() as client:
+            return await client.request(method, path, **kwargs)
+    except httpx.HTTPError as exc:  # no answer (API_BASE_URL): the same words as in the React pages
+        raise ApiError(0, "The server cannot be reached. Check the connection and try again.") from exc
+
+
 async def request(method: str, path: str, json: Any = None, params: dict | None = None,
                   anonymous: bool = False) -> Any:
     if not anonymous:
         await _renew_if_due(path)
     headers = {} if anonymous or not token() else {"Authorization": f"Bearer {token()}"}
-    async with _client() as client:
-        response = await client.request(method, path, json=json, params=params, headers=headers)
+    response = await _send(method, path, json=json, params=params, headers=headers)
     if response.status_code == 401 and not anonymous:
         sign_out()  # expired or revoked: the page frame sends the user to the sign-in
     if response.is_success:
@@ -130,8 +137,7 @@ async def get_text(path: str) -> str:
     """A non-JSON answer (e.g. an HTML report) as text; same errors as `request`."""
     await _renew_if_due(path)
     headers = {"Authorization": f"Bearer {token()}"} if token() else {}
-    async with _client() as client:
-        response = await client.get(path, headers=headers)
+    response = await _send("GET", path, headers=headers)
     if response.status_code == 401:
         sign_out()
     if not response.is_success:

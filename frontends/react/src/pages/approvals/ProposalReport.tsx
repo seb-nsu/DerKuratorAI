@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type Answer } from "../../api/client";
 import { ExportMenu, ReportViewer, type ReportView } from "../../components/ReportViewer";
-import { ErrorBox } from "../../components/ui";
+import { ErrorBox, LoadingNote } from "../../components/ui";
 import { type Tone } from "../../theme";
 
 export type ProposalDetail = Answer<"/api/v1/proposals/{proposal_id}">;
@@ -22,7 +22,7 @@ export function ProposalReport({ proposal, status }: { proposal: ProposalDetail;
   }, [proposal.id]);
 
   if (error) return <ErrorBox message={error} />;
-  if (!report) return <div className="muted" aria-busy="true">Loading the report …</div>;
+  if (!report) return <LoadingNote text="Loading the report …" />;
   return (
     <ReportViewer report={report} ask={{ proposalId: proposal.id }}
       eyebrow={`Proposal ${proposal.id} · from ${proposal.requester} · ${proposal.submitted_label}`}

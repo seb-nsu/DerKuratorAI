@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError, session } from "../../api/client";
-import { ErrorBox, Icon } from "../../components/ui";
+import { ErrorBox, Icon, LoadingNote } from "../../components/ui";
 
 export type Kind = "success" | "info" | "warning" | "error";
 const TONES: Record<Kind, [string, string, string]> = {
@@ -217,7 +217,7 @@ export function useAct() {
 // A section body: loading, the API's error in the section only (a broken section never hides the others), content.
 export function Loaded<T>({ state, children }: { state: { data: T | null; error: string | null }; children: (data: T) => ReactNode }) {
   if (state.error) return <ErrorBox message={state.error} />;
-  if (state.data === null) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (state.data === null) return <LoadingNote />;
   return <>{children(state.data)}</>;
 }
 

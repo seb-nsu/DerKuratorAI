@@ -21,7 +21,7 @@ from __future__ import annotations
 from nicegui import app, ui
 
 from frontends.nicegui import api
-from frontends.nicegui.components import notify
+from frontends.nicegui.components import notify, slow_hint
 
 HISTORY = 3  # answers kept per box, as in the React box
 MAX_CHARS = 600
@@ -138,6 +138,7 @@ async def ask_box(page: str, **context) -> None:
         with busy:
             ui.spinner(size="sm")
             ui.label("Calculating ...").classes("dk-muted")
+            slow_hint()
         busy.set_visibility(False)
 
         @ui.refreshable

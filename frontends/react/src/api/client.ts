@@ -9,6 +9,7 @@ const BASE = "/api/v1";
 // inactivity. Sign-out revokes the session on the server.
 const TOKEN_KEY = "dk.token";
 const RENEW_BEFORE_S = 10 * 60;
+const UNREACHABLE = "The server cannot be reached. Check the connection and try again."; // same text in NiceGUI
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -50,6 +51,15 @@ function renewIfDue(path: string): Promise<void> {
   return renewing;
 }
 
+/** The JSON of an answer; a proxy's HTML error page becomes a plain message instead of a parser error. */
+function parsed(text: string, status: number) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError(status, `Request failed (${status}).`);
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown, params?: Record<string, string | undefined>): Promise<T> {
   await renewIfDue(path);
   const query = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]).toString() : "";
@@ -58,10 +68,12 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
     method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
+    throw new ApiError(0, UNREACHABLE); // no answer at all: offline, or the server is restarting
   });
   if (response.status === 401) session.clear(); // expired or revoked: the page frame sends the user to sign-in
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  const data = text ? parsed(text, response.status) : null;
   if (!response.ok) {
     let detail = data?.detail ?? data?.message; // an admin action answers kind + message
     if (Array.isArray(detail)) detail = detail.slice(0, 3).map((d: { msg?: string }) => d.msg ?? String(d)).join("; ");

@@ -133,6 +133,12 @@ def error_box(message: str) -> None:
         ui.label(message)
 
 
+def slow_hint() -> None:
+    """Appears after 15 seconds of waiting below a spinner (CSS class dk-slow; same text as React's SlowHint)."""
+    ui.label("Still working – this can take a minute or longer. Please keep the page open.") \
+        .classes("dk-slow dk-muted text-caption")
+
+
 def empty(message: str) -> None:
     ui.label(message).classes("dk-muted q-pa-md")
 

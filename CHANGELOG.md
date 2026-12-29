@@ -42,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   An `.env` or an environment file of your own that still names an ended model must be changed by hand.
 - **Prompts treat portfolio texts as data.** Every agent prompt says so, a project name cannot leave its table cell, and
   the NiceGUI pages load images only from their own server.
+- **Waiting and errors in both front ends.** A hint after 15 seconds of loading, plain words when the server cannot be
+  reached, and typed text stays when an approval, a plan approval or a free-text what-if fails. React marks a value
+  outside its bounds once the field was left; very long names no longer push the page sideways.
 - **One start file for Windows (27.11.2026).** `Start.bat` creates the Python environment on the first start, installs
   the pinned dependencies and opens the browser; NiceGUI is the default, `Start.bat react` builds and starts React.
   `start_nicegui.bat` and `start_react.bat` only call `Start.bat`.

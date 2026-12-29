@@ -9,7 +9,7 @@ from nicegui import ui
 
 from frontends.nicegui import api, theme
 from frontends.nicegui.ask_box import ask_box
-from frontends.nicegui.components import card, error_box, notify, page_header
+from frontends.nicegui.components import card, error_box, notify, page_header, slow_hint
 from frontends.nicegui.pages.overview import boundary, caption, metric
 from frontends.nicegui.pages.overview_format import pct
 
@@ -36,13 +36,15 @@ def quality_bar(bar: dict) -> None:
 
 
 async def interpretation(box) -> None:
+    try:
+        result, failed = await api.get("/data-quality/interpretation"), ""
+    except api.ApiError as exc:
+        result, failed = None, exc.message
+    box.clear()  # only now: the spinner stays until the answer is there
     with box:
-        box.clear()
         ui.label("Executive interpretation").classes("text-weight-bold")
-        try:
-            result = await api.get("/data-quality/interpretation")
-        except api.ApiError as exc:
-            error_box(exc.message)
+        if result is None:
+            error_box(failed)
             return
         ui.markdown(result["text"])
         caption(f"Written by {result['model']} based on deterministic Data Steward findings" if result["ai_generated"]
@@ -114,6 +116,7 @@ async def render(info: dict, query: dict) -> None:
             with ui.row().classes("items-center gap-2"):
                 ui.spinner(size="sm")
                 ui.label("AI is interpreting the data risks ...").classes("dk-muted")
+                slow_hint()
     ui.timer(0.05, lambda: interpretation(box), once=True)
     findings(page)
     async with boundary():

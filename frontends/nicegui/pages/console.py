@@ -7,7 +7,7 @@ from __future__ import annotations
 from nicegui import app, ui
 
 from frontends.nicegui import api, report_viewer, theme
-from frontends.nicegui.components import badge, error_box, notify, page_header
+from frontends.nicegui.components import badge, error_box, notify, page_header, slow_hint
 from frontends.nicegui.pages.console_builder import Builder
 from frontends.nicegui.shell import scope_text
 
@@ -84,10 +84,11 @@ async def render(info: dict, query: dict) -> None:
         builder.continuation.refresh()
         await viewer.refresh()
 
-    async def run(body: dict) -> None:
-        """One what-if: the API answers in one call (verdict and paper); until then the page shows a busy state."""
+    async def run(body: dict) -> bool:
+        """One what-if: the API answers in one call (verdict and paper); until then the page shows a busy state.
+        False when it failed (the composer keeps its text)."""
         if state["busy"]:
-            return
+            return False
         continuation = state["chat"]["continuation"]
         if builder.build_on and continuation.get("available"):
             body["base_run_id"] = continuation["base_run_id"]
@@ -107,9 +108,10 @@ async def render(info: dict, query: dict) -> None:
             builder.set_busy(False)
         if answer is None:
             await viewer.refresh()
-            return
+            return False
         notify("success", "Analysis complete")
         await reload_chat(select=answer["run_id"])
+        return True
 
     # deep link /console?action=<guided action>&project=<id>; a request handed over by the question box
     params = ui.context.client.request.query_params if ui.context.client.request else {}
@@ -319,6 +321,7 @@ async def render(info: dict, query: dict) -> None:
                     .classes("dk-muted")
                 ui.label("The verdict comes first in the report; the decision paper follows below it.") \
                     .classes("dk-muted text-caption q-mt-sm")
+                slow_hint()
             return
         if state["error"]:
             error_box(f"Analysis failed – {state['error']}")

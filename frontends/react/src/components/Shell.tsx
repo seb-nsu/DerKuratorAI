@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, session, type Answer } from "../api/client";
 import { isDark, setThemeChoice, tone } from "../theme";
-import { Badge, ErrorBox, Icon, Mark } from "./ui";
+import { Badge, ErrorBox, Icon, LoadingNote, Mark } from "./ui";
 
 export type Workspace = Answer<"/api/v1/workspace">;
 const WorkspaceContext = createContext<{ info: Workspace; refresh: () => void } | null>(null);
@@ -60,7 +60,7 @@ export function Shell({ pageId, children }: { pageId: string; children: ReactNod
   useEffect(() => setMenu(null), [location]);
 
   if (error) return <div className="page"><ErrorBox message={error} /></div>;
-  if (!info) return <div className="page muted" aria-busy="true">Loading …</div>;
+  if (!info) return <div className="page"><LoadingNote /></div>;
   const ids = info.pages.map((p) => p.id);
   if (!ids.includes(pageId)) {
     navigate(`/${ids[0]}`, { replace: true }); // a link to a page this role does not have

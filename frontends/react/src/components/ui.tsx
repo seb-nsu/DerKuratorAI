@@ -85,4 +85,16 @@ export const ErrorBox = ({ message }: { message: string }) => (
   <div className="callout tone-danger" role="alert">{message}</div>
 );
 
+const SLOW_TEXT = {
+  load: "This takes longer than usual. You can keep waiting or reload the page.",
+  work: "Still working – this can take a minute or longer. Please keep the page open.",
+};
+
+/** Appears after 15 seconds of waiting (CSS class dk-slow, the same in both front ends). */
+export const SlowHint = ({ kind = "work" }: { kind?: keyof typeof SLOW_TEXT }) => <div className="dk-slow muted small">{SLOW_TEXT[kind]}</div>;
+
+export const LoadingNote = ({ text = "Loading …" }: { text?: string }) => (
+  <div className="muted" aria-busy="true" role="status">{text}<SlowHint kind="load" /></div>
+);
+
 export const Empty = ({ message }: { message: string }) => <div className="muted" style={{ padding: 16 }}>{message}</div>;
