@@ -22,6 +22,9 @@ updates:
     directory: "/frontends/react"
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: typescript  # openapi-typescript needs TypeScript 5
+        update-types: ["version-update:semver-major"]
     groups:
       react:
         patterns: ["*"]
