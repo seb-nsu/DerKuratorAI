@@ -12,7 +12,7 @@ What makes it different: **the AI never decides and never calculates.** Every nu
 tools and a dependency graph; every verdict comes from a rule engine configured by the PMO. The language models only
 understand the request, orchestrate the tools and explain the result.
 
-> Version 1.6.0 (see CHANGELOG) · Python 3.14 · NiceGUI and React · Anthropic/OpenAI SDK · NetworkX · 1,336 automated tests
+> Version 1.6.0 (see CHANGELOG) · Python 3.14 · NiceGUI and React · Anthropic/OpenAI SDK · NetworkX · more than 1,400 automated tests
 
 ---
 
