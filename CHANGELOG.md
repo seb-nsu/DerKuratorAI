@@ -36,6 +36,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   services and project texts; the ServiceNow table layout, the figures and the intentional data-quality cases stay,
   so every scenario behaves as before. Tests, evaluation cases, mapping files, fixtures and documentation follow.
 - Internal release audits (`docs/audits/`) removed; `.gitignore` also covers logs, local runtime files and IDE folders.
+- **CI supply chain.** Every GitHub Action is pinned to a commit (version as a comment); Dependabot proposes updates of
+  the actions, the Python and the React packages once a month, one pull request each; the job `test` scans the whole
+  Git history for secrets (gitleaks, binary checked against its SHA-256) and names file and commit only.
 
 ## [1.6.0] – 2026-11-09
 
