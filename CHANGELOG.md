@@ -42,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   An `.env` or an environment file of your own that still names an ended model must be changed by hand.
 - **Prompts treat portfolio texts as data.** Every agent prompt says so, a project name cannot leave its table cell, and
   the NiceGUI pages load images only from their own server.
+- **Python packages updated**, with new major versions of the OpenAI, Anthropic and MCP SDKs, NiceGUI and portalocker. The
+  MCP connector (Admin Console › Integrations) follows the MCP SDK 2 and is now tested against a real local server.
+  Dependabot keeps TypeScript on version 5, which `openapi-typescript` needs.
 - **Waiting and errors in both front ends.** A hint after 15 seconds of loading, plain words when the server cannot be
   reached, and typed text stays when an approval, a plan approval or a free-text what-if fails. React marks a value
   outside its bounds once the field was left; very long names no longer push the page sideways.

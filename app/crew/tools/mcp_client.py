@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
@@ -129,14 +130,20 @@ class EnterpriseMCPConnector:
         return call
 
     # ------------------------------------------------------------------ discovery / health check
-    def _transport(self, srv: MCPServer):
+    @asynccontextmanager
+    async def _transport(self, srv: MCPServer):
+        """The read and write stream to one server; the token travels in the header of every request."""
         if srv.transport == "sse":
             from mcp.client.sse import sse_client
 
-            return sse_client(srv.url, headers=srv.headers(), timeout=self.timeout_s)
-        from mcp.client.streamable_http import streamablehttp_client
+            async with sse_client(srv.url, headers=srv.headers(), timeout=self.timeout_s) as streams:
+                yield streams
+            return
+        from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
-        return streamablehttp_client(srv.url, headers=srv.headers(), timeout=self.timeout_s)
+        async with create_mcp_http_client(headers=srv.headers()) as http, \
+                streamable_http_client(srv.url, http_client=http) as streams:  # bounded by the callers' timeout_s
+            yield streams
 
     async def _list_specs_async(self, srv: MCPServer) -> list[dict[str, Any]]:
         from mcp import ClientSession
@@ -145,7 +152,7 @@ class EnterpriseMCPConnector:
             await session.initialize()
             result = await session.list_tools()
         return [{"name": t.name, "description": (t.description or "").strip(),
-                 "input_schema": dict(t.inputSchema or {"type": "object", "properties": {}})} for t in result.tools]
+                 "input_schema": dict(t.input_schema or {"type": "object", "properties": {}})} for t in result.tools]
 
     async def _call_tool_async(self, srv: MCPServer, name: str, arguments: dict[str, Any]) -> str:
         from mcp import ClientSession
@@ -154,7 +161,7 @@ class EnterpriseMCPConnector:
             await session.initialize()
             result = await session.call_tool(name, arguments)
         text = "\n".join(getattr(part, "text", "") for part in result.content or []).strip()
-        return f"ERROR: {text or name + ' failed'}" if result.isError else text
+        return f"ERROR: {text or name + ' failed'}" if result.is_error else text
 
     def _list_specs(self, srv: MCPServer) -> list[dict[str, Any]]:
         async def _bounded():
