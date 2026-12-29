@@ -1,7 +1,7 @@
 -r requirements.txt
 # Development and CI tools only – the app itself never imports them.
-ruff==0.16.10
+ruff==0.17.8
 pytest-cov==7.1.0
-coverage==7.16.2
+coverage==7.18.0
 # browser end-to-end tests (tests/e2e, pytest -m e2e); the browser itself: python -m playwright install chromium
-playwright==1.63.0
+playwright==1.66.1
