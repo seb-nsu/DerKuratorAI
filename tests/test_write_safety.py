@@ -2,6 +2,7 @@
 plans, internal errors, zero budget."""
 from __future__ import annotations
 
+import gc
 import json
 import os
 import threading
@@ -20,6 +21,7 @@ from app.crew.tools import graph_tools
 from app.crew.tools import simulator_tools as sim
 from app.crew.tools.data_steward_tools import run_all_checks
 from app.data_adapters import DataConflictError, JsonPortfolioAdapter
+from app.data_adapters.connectors import ExcelConnector
 
 
 # =========================================================================== edge cases
@@ -153,6 +155,25 @@ class TestSnapshots:
         assert _project(json_source)["budget_cost_eur"] == 800000
         undo = snapshots.get_snapshot(restored["previous_state"]["id"])
         assert undo and undo["reason"].startswith("pre-restore")
+
+    def test_restore_of_an_excel_source_that_was_just_read(self, tmp_path, monkeypatch):
+        """Windows refuses to replace an open file: the reader must close the workbook itself. Without the garbage
+        collector a forgotten handle stays open, so the test does not depend on when it runs."""
+        source = tmp_path / "portfolio.xlsx"
+        pd.DataFrame([{"project_number": "P-1", "state": "Open"}]).to_excel(source, sheet_name="Projects", index=False)
+        entry = snapshots.create_snapshot(source, "manual")
+        pd.DataFrame([{"project_number": "P-1", "state": "Closed"}]).to_excel(source, sheet_name="Projects", index=False)
+        closed, close = [], pd.ExcelFile.close
+        monkeypatch.setattr(pd.ExcelFile, "close", lambda book: (closed.append(book), close(book)))
+        gc.collect()
+        gc.disable()
+        try:
+            assert ExcelConnector(source).read()["Projects"]["state"].tolist() == ["Closed"]
+            assert closed  # the same check for Linux and macOS, where an open file can be replaced
+            snapshots.restore_snapshot(entry["id"], source)
+        finally:
+            gc.enable()
+        assert ExcelConnector(source).read()["Projects"]["state"].tolist() == ["Open"]
 
     def test_manifest_records_change_set_and_inverse(self, json_source):
         result = _approve(JsonPortfolioAdapter(json_source), [_change("state", "Open", "Canceled")], user="u")
