@@ -335,7 +335,8 @@ The internal hosting template (`docker-compose.yml`, PROD with real accounts beh
 | `NOTIFY_ENABLED`, `NOTIFY_SMTP_*`, `NOTIFY_PMO_TO`, `NOTIFY_BOARD_TO`, `NOTIFY_TEAMS_PMO_URL`, `NOTIFY_TEAMS_BOARD_URL`, `APP_BASE_URL` | Optional notifications by mail or Microsoft Teams about the approval inbox (off by default; password and webhook URLs are secrets) – see `docs/PILOT_OPERATIONS.md` › Notifications |
 
 Models are whitelisted in `data/supported_models.json` (the only model registry – new models are added in the Admin
-Console after a successful live test call).
+Console after a successful live test call). Its prices only estimate costs; `python scripts/check_model_prices.py`
+compares them with a maintained public list and reports deviations without changing anything.
 
 ---
 
@@ -482,7 +483,8 @@ v1.x is a single-tenant pilot release with local accounts (PBKDF2). The path to 
    host or one shared volume already works with `STATE_STORE=file`).
 3. **Live enterprise data** – switch from file exports to the ServiceNow / Jira **MCP connectors** (already
    configurable in the Admin Console, deliberately not yet wired into the agents).
-4. **Tamper-evident audit** – hash-chained audit records and central log shipping (SIEM).
+4. **Central log shipping (SIEM)** – the decision log and the recovery log are already hash-chained
+   (`app/core/logs.py`, `verify_chain`); open is sending all logs to a central system outside the app.
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the system design and [`CHANGELOG.md`](CHANGELOG.md) for the version
 history.

@@ -97,14 +97,21 @@ def run_task(task: Task, context: list[str] | None = None) -> TaskOutput:
     with llm_calls.caller(agent.name or "agent"), \
             trace_span(f"agent.{agent.name or 'task'}", model=agent.model, tools=len(agent.tools)):
         if task.output_pydantic is not None:
-            return _structured(client, agent, task.output_pydantic, messages)
+            return _structured(client, agent, task.output_pydantic, messages, deadline)
         return _tool_loop(client, agent, messages, deadline)
 
 
-def _structured(client: ChatClient, agent: Agent, model: type[BaseModel], messages: list[dict]) -> TaskOutput:
+def _check_deadline(agent: Agent, deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise AgentTimeout(f"{agent.name or agent.role} exceeded {agent.max_execution_time:.0f} s")
+
+
+def _structured(client: ChatClient, agent: Agent, model: type[BaseModel], messages: list[dict],
+                deadline: float) -> TaskOutput:
     submit = _Submit(model)
     last_error = ""
     for _ in range(max(agent.max_iter, 1)):
+        _check_deadline(agent, deadline)
         reply = client.chat(agent.system_prompt, messages, tools=[submit], force_tool=submit.name)
         call = next((c for c in reply.tool_calls if c.name == submit.name), None)
         if call is None:
@@ -123,9 +130,8 @@ def _tool_loop(client: ChatClient, agent: Agent, messages: list[dict], deadline:
     tools = {t.name: t for t in agent.tools}
     called: list[str] = []
     for _ in range(max(agent.max_iter, 1)):
-        if time.monotonic() > deadline:
-            raise AgentTimeout(f"{agent.name or agent.role} exceeded {agent.max_execution_time:.0f} s")
-        reply = client.chat(agent.system_prompt, messages, tools=list(tools.values()) or None)
+        _check_deadline(agent, deadline)
+        reply = client.chat(agent.system_prompt, messages, tools=list(tools.values()) or None, cache=bool(tools))
         if not reply.tool_calls:
             return TaskOutput(reply.text.strip(), None, called)
         results = []
@@ -137,7 +143,8 @@ def _tool_loop(client: ChatClient, agent: Agent, messages: list[dict], deadline:
         client.add_turn(messages, reply, results)
     # round limit reached: one last turn in which no tool may be called
     client.ask_final(messages, FINAL_ANSWER)
-    reply = client.chat(agent.system_prompt, messages, tools=list(tools.values()) or None, no_tools=True)
+    reply = client.chat(agent.system_prompt, messages, tools=list(tools.values()) or None, no_tools=True,
+                        cache=bool(tools))
     return TaskOutput(reply.text.strip(), None, called)
 
 

@@ -108,7 +108,7 @@ async def add_model(section: Section, files: dict) -> None:
     with ui.expansion("Add new LLM").classes("w-full"):
         caption(f"Adds a model to `{files['model_registry']}` after a successful live test call.")
         model_id = ui.input("Model-ID (optionally with provider prefix)",
-                            placeholder="e.g. gemini/gemini-2.5-pro or gpt-4.1").props("outlined dense") \
+                            placeholder="As the provider names it; Google models with gemini/ in front").props("outlined dense") \
             .classes("w-full").style("max-width: 520px")
         thinking = ui.checkbox("Is a reasoning/thinking model") \
             .tooltip("Thinking models run with temperature 1.0 and without a separate system prompt.")

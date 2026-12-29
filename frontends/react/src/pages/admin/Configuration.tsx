@@ -144,7 +144,7 @@ function AddModel({ registry, catalog, reload }: { registry: string; catalog: Mo
       <div className="adm-stack">
         <Caption text={`Adds a model to \`${registry}\` after a successful live test call.`} />
         <label className="field" style={{ maxWidth: 520 }}>Model-ID (optionally with provider prefix)
-          <input value={modelId} placeholder="e.g. gemini/gemini-2.5-pro or gpt-4.1" onChange={(e) => setModelId(e.target.value)} />
+          <input value={modelId} placeholder="As the provider names it; Google models with gemini/ in front" onChange={(e) => setModelId(e.target.value)} />
         </label>
         <label className="row" title="Thinking models run with temperature 1.0 and without a separate system prompt.">
           <input type="checkbox" style={{ width: "auto" }} checked={thinking} onChange={(e) => setThinking(e.target.checked)} />Is a reasoning/thinking model

@@ -82,6 +82,24 @@ def storage_path():
     return Path(os.getenv("NICEGUI_STORAGE_PATH") or WRITE_DIR / "nicegui").resolve()
 
 
+class OwnImagesOnly:
+    """Images load only from this server. Texts written by a model are shown as Markdown; an image address in them
+    would otherwise be fetched at once and could carry portfolio figures to a foreign server."""
+
+    POLICY = (b"content-security-policy", b"img-src 'self' data: blob:")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        async def send_with_policy(message) -> None:
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []), self.POLICY]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_policy if scope["type"] == "http" else send)
+
+
 def build(api_app: FastAPI | None = None) -> FastAPI:
     """The API app with the NiceGUI pages mounted next to /api/v1."""
     from app.api.main import create_app
@@ -91,6 +109,7 @@ def build(api_app: FastAPI | None = None) -> FastAPI:
     api_app = api_app or create_app()
     if not os.getenv("API_BASE_URL"):
         api.use_asgi(api_app)
+    api_app.add_middleware(OwnImagesOnly)
     register_pages()
     ui.run_with(api_app, title="DerKurator AI", favicon=str(ASSETS / "logo.svg"),
                 storage_secret=storage_secret(), dark=None, session_middleware_kwargs=session_cookie())

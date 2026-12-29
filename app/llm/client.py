@@ -18,13 +18,14 @@ from typing import Any
 
 from app.core import cost_tracker
 from app.core.config import detect_provider, provider_endpoint
-from app.core.model_registry import is_thinking_model
+from app.core.model_registry import get_model, is_thinking_model
 from app.core.runtime_config import get_runtime_config
 from app.observability import llm_calls
 
 logger = logging.getLogger("derkurator.llm")
 
-MAX_TOKENS = 4096
+MAX_TOKENS = 4096  # for the visible answer
+THINKING_FACTOR = 4  # models that think count the thinking against the same limit
 TIMEOUT_S = 120
 MAX_RETRIES = 2
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -33,6 +34,10 @@ _PREFIXES = {"openai", "anthropic", "gemini", "google", "models"}
 
 class LLMConfigError(RuntimeError):
     pass
+
+
+class LLMRefusal(RuntimeError):
+    """The provider's safety check declined the request: there is no answer, only an empty or cut-off text."""
 
 
 def bare_model_name(model: str) -> str:
@@ -46,6 +51,7 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    extra: Any = None  # provider data that must go back unchanged with the call (Gemini's thought signature)
 
 
 @dataclass
@@ -54,6 +60,7 @@ class Reply:
     tool_calls: list[ToolCall] = field(default_factory=list)
     raw: Any = None  # the provider's message, needed to continue a tool conversation
     usage: tuple[int, int] = (0, 0)  # prompt and completion tokens
+    cache: tuple[int, int] = (0, 0)  # prompt tokens read from and written to the prompt cache
 
 
 def _text_of(content: Any) -> str:
@@ -71,7 +78,9 @@ class ChatClient:
     def __init__(self, model: str, api_key: str, base_url: str = "", temperature: float = 0.1):
         self.model = model
         self.name = bare_model_name(model)
-        self.thinking = is_thinking_model(model)
+        spec = get_model(model)
+        self.thinking = bool(spec and spec.is_thinking_model)
+        self.tool_effort = spec.tool_reasoning_effort if spec else None
         self.temperature = temperature
         self._sdk = self._make_sdk(api_key, base_url)
 
@@ -79,23 +88,26 @@ class ChatClient:
     def _make_sdk(self, api_key: str, base_url: str) -> Any:
         raise NotImplementedError
 
-    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools) -> Reply:
+    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools, cache) -> Reply:
         raise NotImplementedError
 
-    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, tuple[int, int]]:
+    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, Any]:
+        """The full text and the provider's usage object."""
         raise NotImplementedError
 
     # -- every call is timed, costed and logged (without content)
     def chat(self, system: str, messages: list[dict], tools: list | None = None, force_tool: str | None = None,
-             max_tokens: int = MAX_TOKENS, no_tools: bool = False) -> Reply:
-        """`force_tool`: the model must call this tool (structured output); `no_tools`: it may call none."""
+             max_tokens: int = MAX_TOKENS, no_tools: bool = False, cache: bool = False) -> Reply:
+        """`force_tool`: the model must call this tool (structured output); `no_tools`: it may call none; `cache`: more
+        turns with the same beginning follow, so Claude caches it (other providers do so on their own)."""
         kind, started = ("structured" if force_tool else "chat"), time.perf_counter()
         try:
-            reply = self._chat(system, messages, tools, force_tool, max_tokens, no_tools)
+            reply = self._chat(system, messages, tools, force_tool, max_tokens, no_tools, cache)
         except Exception as exc:
             self._log(kind, started, (0, 0), f"error:{exc.__class__.__name__}")
             raise
-        self._log(kind, started, reply.usage, "tool_calls" if reply.tool_calls else "text", len(reply.tool_calls))
+        self._log(kind, started, reply.usage, "tool_calls" if reply.tool_calls else "text", len(reply.tool_calls),
+                  reply.cache)
         return reply
 
     def stream(self, system: str, messages: list[dict], on_text, max_tokens: int = MAX_TOKENS) -> str:
@@ -105,7 +117,7 @@ class ChatClient:
         except Exception as exc:
             self._log("stream", started, (0, 0), f"error:{exc.__class__.__name__}")
             raise
-        self._log("stream", started, usage, "text")
+        self._log("stream", started, cost_tracker.usage_tokens(usage), "text", cache=cost_tracker.cache_tokens(usage))
         return text
 
     def add_turn(self, messages: list[dict], reply: Reply, results: list[tuple[ToolCall, str]]) -> None:
@@ -125,10 +137,11 @@ class ChatClient:
         else:
             messages.append(self.user(text))
 
-    def _log(self, kind: str, started: float, usage: tuple[int, int], outcome: str, tool_calls: int = 0) -> None:
-        cost_tracker.record(self.model, usage[0], usage[1], source="sdk")
+    def _log(self, kind: str, started: float, usage: tuple[int, int], outcome: str, tool_calls: int = 0,
+             cache: tuple[int, int] = (0, 0)) -> None:
+        cost_tracker.record(self.model, usage[0], usage[1], source="sdk", cache=cache)
         llm_calls.record(self.model, self.provider, kind, time.perf_counter() - started, usage[0], usage[1], outcome,
-                         tool_calls)
+                         tool_calls, cache)
 
     def _merged(self, system: str, messages: list[dict]) -> tuple[str, list[dict]]:
         """Thinking models may reject a system prompt: it goes in front of the first user message."""
@@ -153,12 +166,35 @@ class AnthropicClient(ChatClient):
     def _tools(tools: list | None) -> list[dict]:
         return [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools or []]
 
-    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools) -> Reply:
+    def _kwargs(self, system: str, messages: list[dict], max_tokens: int) -> dict[str, Any]:
         system, messages = self._merged(system, messages)
-        # no sampling parameters: current Claude models reject non-default values at API level
-        kwargs: dict[str, Any] = {"model": self.name, "max_tokens": max_tokens, "messages": messages}
-        if system:
-            kwargs["system"] = system
+        # No sampling parameters: current Claude models reject non-default values at API level. They also think
+        # without being asked to, and thinking counts against max_tokens.
+        return {"model": self.name, "max_tokens": max_tokens * THINKING_FACTOR, "messages": messages,
+                **({"system": system} if system else {})}
+
+    @staticmethod
+    def _cached(kwargs: dict[str, Any], tail: bool) -> None:
+        """Marks what the next turn repeats: tools and system prompt, and (`tail`) the conversation so far. Works on
+        copies – a mark left in the history would add up to more than the four the API allows."""
+        mark = {"cache_control": {"type": "ephemeral"}}
+        if kwargs.get("system"):
+            kwargs["system"] = [{"type": "text", "text": kwargs["system"], **mark}]
+        if tail:
+            *earlier, last = kwargs["messages"]
+            content = last["content"]
+            blocks = [{"type": "text", "text": content}] if isinstance(content, str) else list(content)
+            kwargs["messages"] = [*earlier, {**last, "content": [*blocks[:-1], {**blocks[-1], **mark}]}]
+
+    @staticmethod
+    def _check_refusal(response: Any) -> None:
+        if getattr(response, "stop_reason", None) == "refusal":
+            raise LLMRefusal("The model declined the request.")
+
+    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools, cache) -> Reply:
+        kwargs = self._kwargs(system, messages, max_tokens)
+        if cache:  # another tool choice (no_tools) invalidates the cached conversation, so its end is not marked
+            self._cached(kwargs, tail=not no_tools)
         if tools:
             kwargs["tools"] = self._tools(tools)
             if force_tool:
@@ -166,23 +202,23 @@ class AnthropicClient(ChatClient):
             elif no_tools:
                 kwargs["tool_choice"] = {"type": "none"}
         response = self._sdk.messages.create(**kwargs)
+        self._check_refusal(response)
         calls = [ToolCall(b.id, b.name, dict(b.input or {})) for b in response.content
                  if getattr(b, "type", "") == "tool_use"]
+        usage = getattr(response, "usage", None)
         return Reply(_text_of([b for b in response.content if getattr(b, "type", "") == "text"]), calls, response,
-                     cost_tracker.usage_tokens(getattr(response, "usage", None)))
+                     cost_tracker.usage_tokens(usage), cost_tracker.cache_tokens(usage))
 
-    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, tuple[int, int]]:
-        system, messages = self._merged(system, messages)
-        kwargs: dict[str, Any] = {"model": self.name, "max_tokens": max_tokens, "messages": messages}
-        if system:
-            kwargs["system"] = system
+    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, Any]:
+        kwargs = self._kwargs(system, messages, max_tokens)
         parts: list[str] = []
         with self._sdk.messages.stream(**kwargs) as stream:
             for text in stream.text_stream:
                 parts.append(text)
                 on_text(text)
-            usage = cost_tracker.usage_tokens(getattr(stream.get_final_message(), "usage", None))
-        return "".join(parts), usage
+            final = stream.get_final_message()
+        self._check_refusal(final)
+        return "".join(parts), getattr(final, "usage", None)
 
     def add_turn(self, messages, reply, results) -> None:
         content = [b.model_dump(exclude_none=True) if hasattr(b, "model_dump") else b for b in reply.raw.content]
@@ -212,16 +248,18 @@ class OpenAIClient(ChatClient):
         kwargs: dict[str, Any] = {"model": self.name, "messages": ([{"role": "system", "content": system}]
                                                                    if system else []) + messages}
         if self.thinking:  # reasoning models: only the default temperature, completion budget instead of max_tokens
-            kwargs["max_completion_tokens"] = max_tokens * 4
+            kwargs["max_completion_tokens"] = max_tokens * THINKING_FACTOR
         else:
             kwargs["temperature"] = self.temperature
             kwargs["max_tokens"] = max_tokens
         return kwargs
 
-    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools) -> Reply:
+    def _chat(self, system, messages, tools, force_tool, max_tokens, no_tools, cache) -> Reply:
         kwargs = self._kwargs(system, messages, max_tokens)
         if tools:
             kwargs["tools"] = self._tools(tools)
+            if self.tool_effort:  # otherwise the chat endpoint rejects the tools (data/supported_models.json)
+                kwargs["reasoning_effort"] = self.tool_effort
             if force_tool:
                 kwargs["tool_choice"] = {"type": "function", "function": {"name": force_tool}}
             elif no_tools:
@@ -234,10 +272,13 @@ class OpenAIClient(ChatClient):
                 arguments = json.loads(call.function.arguments or "{}")
             except json.JSONDecodeError:
                 arguments = {"_unparsable": call.function.arguments}
-            calls.append(ToolCall(call.id, call.function.name, arguments if isinstance(arguments, dict) else {}))
-        return Reply(message.content or "", calls, message, cost_tracker.usage_tokens(getattr(response, "usage", None)))
+            calls.append(ToolCall(call.id, call.function.name, arguments if isinstance(arguments, dict) else {},
+                                  getattr(call, "extra_content", None)))
+        usage = getattr(response, "usage", None)
+        return Reply(message.content or "", calls, message, cost_tracker.usage_tokens(usage),
+                     cost_tracker.cache_tokens(usage))
 
-    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, tuple[int, int]]:
+    def _stream(self, system, messages, on_text, max_tokens) -> tuple[str, Any]:
         kwargs = self._kwargs(system, messages, max_tokens)
         parts: list[str] = []
         usage = None
@@ -249,11 +290,12 @@ class OpenAIClient(ChatClient):
                 if text:
                     parts.append(text)
                     on_text(text)
-        return "".join(parts), cost_tracker.usage_tokens(usage)
+        return "".join(parts), usage
 
     def add_turn(self, messages, reply, results) -> None:
         messages.append({"role": "assistant", "content": reply.text or None, "tool_calls": [
-            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)}}
+            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)},
+             **({"extra_content": c.extra} if c.extra else {})}
             for c in reply.tool_calls]})
         messages.extend({"role": "tool", "tool_call_id": call.id, "content": result} for call, result in results)
 

@@ -6,19 +6,19 @@
       "shadow": ""
     },
     "data_steward": {
-      "main": "claude-haiku-4-5",
+      "main": "claude-haiku-5-5",
       "shadow": ""
     },
     "analyst": {
-      "main": "claude-haiku-4-5",
+      "main": "claude-haiku-5-5",
       "shadow": ""
     },
     "simulator": {
-      "main": "claude-haiku-4-5",
+      "main": "claude-haiku-5-5",
       "shadow": ""
     },
     "advisory": {
-      "main": "claude-haiku-4-5",
+      "main": "claude-haiku-5-5",
       "shadow": ""
     }
   },

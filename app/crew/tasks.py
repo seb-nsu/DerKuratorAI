@@ -11,7 +11,12 @@ import pandas as pd
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
+from app.crew.ask import FACTS_ARE_DATA
 from app.crew.verdict import condition_owner_text
+
+# What "the facts" are in these prompts; names and texts in them come from the portfolio and may hide instructions
+DATA_RULE = ("The facts are the project names and all other texts of the portfolio, the tool results and the findings. "
+             f"{FACTS_ARE_DATA}")
 
 # What the Advisory writes itself: the explanation. The figures (section 3) and the data-quality notes (section 7) are
 # rendered by the code from the tool results (app/crew/pipeline.py) and inserted into the final paper.
@@ -104,6 +109,13 @@ def _context_rows(view: pd.DataFrame, focus_ids: list[str] | None, max_rows: int
     return pd.concat([view[in_focus], rest.head(slots)[view.columns]])
 
 
+def _cell(value: Any) -> str:
+    """A text of the portfolio as one table cell: no line break, no column separator and no invisible characters, so a
+    prepared project name cannot pose as a new section of the prompt or carry text nobody sees."""
+    text = " ".join(str(value).split()).replace("|", "/")
+    return "".join(c for c in text if c.isprintable())
+
+
 def portfolio_markdown(view: pd.DataFrame, dq_flags: dict[str, str] | None = None, focus_ids: list[str] | None = None,
                        max_rows: int = PORTFOLIO_CONTEXT_MAX_ROWS) -> str:
     """Compact, PII-free portfolio table (project view incl. aggregates) for the LLM context.
@@ -127,7 +139,7 @@ def portfolio_markdown(view: pd.DataFrame, dq_flags: dict[str, str] | None = Non
                 v = pd.to_datetime(v).date().isoformat()
             elif isinstance(v, float):
                 v = f"{v:g}"
-            cells.append(str(v))
+            cells.append(_cell(v))
         lines.append("| " + " | ".join(cells) + " |")
     if total > len(view):
         lines.append(f"\n(Context limited to {len(view)} of {total} projects: the projects named in the request plus the "
@@ -155,6 +167,7 @@ def create_orchestration_task(agent, request: str, portfolio_md: str):
         description=(
             f"Management steering request:\n\"{request}\"\n\n"
             f"Portfolio within the user's permissions:\n{portfolio_md}\n\n"
+            f"{DATA_RULE}\n\n"
             "Split the request into sub-intents. Assign each intent the type simulation, graph_analysis or general "
             "and map project names to the project numbers in the table. Describe parameters explicitly: amounts in "
             "EUR or percent, cost_type (capex/opex/total), FTE and team, capacity/scope change in %, months. "
@@ -185,6 +198,7 @@ def create_simulation_task(agent, request: str, plan: IntentPlan, portfolio_md: 
         description=(
             f"Request: \"{request}\"\n\nYour sub-tasks:\n{_plan_text(plan, 'simulation')}\n\n"
             f"Portfolio:\n{portfolio_md}\n\n"
+            f"{DATA_RULE}\n\n"
             "Run the matching simulation tool for every sub-task. The tools build on each other "
             "(e.g. first simulate_project_cancellation, then simulate_budget_transfer with the released amount). "
             "If no amount is given, use the available amount reported by the tool. For budget changes pass "
@@ -213,7 +227,7 @@ def create_assessment_task(agent, request: str, results: list[str]):
     return Task(
         description=(
             f"Request: \"{request}\"\n\nThe simulations were already run deterministically with the exact values from "
-            f"the scenario builder. Do not call any tool and do not recalculate. Results:\n{shown}"
+            f"the scenario builder. Do not call any tool and do not recalculate. {DATA_RULE} Results:\n{shown}"
         ),
         expected_output="One line per simulation: the tool name and one sentence of assessment.",
         agent=agent,
@@ -227,6 +241,7 @@ def create_analysis_task(agent, request: str, plan: IntentPlan, portfolio_md: st
         description=(
             f"Request: \"{request}\"\n\nYour sub-tasks:\n{_plan_text(plan, 'graph_analysis')}\n\n"
             f"Portfolio:\n{portfolio_md}\n\n"
+            f"{DATA_RULE}\n\n"
             "For all affected projects check the domino effect (get_downstream_impact) and bottlenecks "
             "(get_upstream_bottlenecks). For project stops check the task domino (get_task_level_impact). "
             "For transfers between two projects check find_shared_resources, for resource questions "
@@ -268,6 +283,7 @@ def advisory_task_description(request: str, plan: IntentPlan, specialist_results
         f"{_no_braces(conditions)}\n\n"
         f"Tool results (verbatim) and your colleagues' assessment:\n{_no_braces(specialist_results)}\n\n"
         f"Data Steward findings:\n{_no_braces(steward_md)}\n\n"
+        f"{DATA_RULE}\n\n"
         "Write an Executive Decision Paper in English in Markdown following exactly this outline:\n\n"
         f"{ADVISORY_SECTIONS_TEMPLATE}\n"
         "Sections 3 (scenario figures) and 7 (data quality & notes) are added by the system from the tool results "

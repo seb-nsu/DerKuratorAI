@@ -69,7 +69,7 @@ def test_model_connection(model_id: str, is_thinking: bool) -> tuple[bool, str]:
         started = time.perf_counter()
         with llm_calls.caller("model test"):
             text = client.chat("You are a connectivity check.", [client.user("Reply with the single word OK.")],
-                               max_tokens=16).text
+                               max_tokens=256).text  # room for a model that thinks first
         latency = time.perf_counter() - started
     except Exception as exc:  # noqa: BLE001 - provider errors are reported to the admin, not raised
         return False, f"Test call failed ({exc.__class__.__name__}): {str(exc).splitlines()[0][:300]}"
