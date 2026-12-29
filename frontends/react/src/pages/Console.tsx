@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { components } from "../api/schema";
-import { Badge, ErrorBox, Icon, PageHeader } from "../components/ui";
+import { Badge, ErrorBox, Icon, LoadingNote, PageHeader, SlowHint } from "../components/ui";
 import { PageLink, scopeText, useWorkspace } from "../components/Shell";
 import { CONSOLE_REQUEST_KEY } from "../components/AskBox"; // the question box hands a request over to the console
 import { DataTable, ExportMenu, Markdown, Popover, ReportViewer, toneOf, TONE_ICONS, type RunReport } from "../components/ReportViewer";
@@ -102,8 +102,8 @@ export function Console() {
     setRefresh((n) => n + 1);
   };
 
-  const run = async (body: RunBody) => {
-    if (busy || !chat) return;
+  const run = async (body: RunBody): Promise<boolean> => {
+    if (busy || !chat) return false;
     const sent: Record<string, unknown> = { ...body, force };
     if (buildOn && chat.continuation.available) sent.base_run_id = chat.continuation.base_run_id;
     setBusy(true);
@@ -112,17 +112,19 @@ export function Console() {
       const answer = await api.post<{ run_id: string }>("/steering/runs", sent);
       notify("success", "Analysis complete");
       await afterChange(answer.run_id);
+      return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       if (e instanceof ApiError && e.status === 422) notify("warning", message);
       else setRunError(message);
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
   if (error) return <ErrorBox message={error} />;
-  if (!catalog || !chat) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (!catalog || !chat) return <LoadingNote />;
   const scope = info.scope ?? { visible: 0, total: null };
 
   return (
@@ -141,13 +143,14 @@ export function Console() {
         <Rail runs={runs} current={current?.msg ?? null} onOpen={setSelected} onCleared={() => { setSelected(null); void afterChange(); }} notify={notify} />
         <div className="dk-stack">
           <Builder catalog={catalog} continuation={chat.continuation} busy={busy} force={force} setForce={setForce} buildOn={buildOn}
-            setBuildOn={setBuildOn} run={(b) => void run(b)} initial={initial} />
+            setBuildOn={setBuildOn} run={run} initial={initial} />
           {busy ? (
             <section className="card dk-stack" role="status" aria-live="polite" aria-busy="true">
               <div className="row"><span className="dk-spinner" aria-hidden="true" /><strong>Analysing the what-if ...</strong></div>
               <div className="muted">Checking data quality (deterministic rules) ...</div>
               <div className="muted">Calculating the change · checking dependencies · writing the decision paper ...</div>
               <div className="muted small">The verdict comes first in the report; the decision paper follows below it.</div>
+              <SlowHint />
             </section>
           ) : (
             <>
@@ -166,7 +169,7 @@ export function Console() {
               ) : !currentRunId ? (
                 <section className="card"><Markdown text={current.msg.content} /></section>
               ) : reportError ? <ErrorBox message={reportError} /> : !report ? (
-                <div className="muted" aria-busy="true">Loading the report …</div>
+                <LoadingNote text="Loading the report …" />
               ) : (
                 <ReportViewer report={report} ask={{ runId: report.run_id }}
                   actions={<Actions report={report} notify={notify} done={(id) => void afterChange(id)} />} />

@@ -802,12 +802,13 @@ def _unstructured_scenario(project_id: str, scenario_desc: str) -> str:
         )
         try:
             from app.core.runtime_config import get_runtime_config
+            from app.crew.ask import FACTS_ARE_DATA
             from app.llm.client import complete  # local import avoids cycles
 
             text = complete(get_runtime_config().model_for_role("simulator"), (
                 "You are an experienced IT portfolio controller. Give a concise qualitative assessment "
                 "(max. 6 bullet points) with a range (optimistic/realistic/pessimistic). "
-                "State assumptions explicitly. Answer in English."), f"Facts: {facts}\nScenario: {desc}",
+                "State assumptions explicitly. Answer in English. " + FACTS_ARE_DATA), f"Facts: {facts}\nScenario: {desc}",
                 purpose="unstructured estimate")
         except Exception as exc:  # noqa: BLE001 - offline / missing key fallback
             logger.info("Unstructured estimate without LLM (%s)", exc)

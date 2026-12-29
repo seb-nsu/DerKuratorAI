@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Answer } from "../api/client";
 import { PageLink, usePageTitle, useWorkspace } from "../components/Shell";
-import { Card, ErrorBox, PageHeader } from "../components/ui";
+import { Card, ErrorBox, LoadingNote, PageHeader } from "../components/ui";
 import { tone } from "../theme";
 import { Caption, DataTable, FlashBox, MultiSelect, Notice, PageStyles, cell, eur, type Column, type Flash } from "./projects/common";
 import { ProjectDetail, type Detail } from "./projects/ProjectDetail";
@@ -42,7 +42,7 @@ export function Projects() {
   }, [pid, version]);
 
   if (error) return <ErrorBox message={error} />;
-  if (pid && !missing && !detail) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (pid && !missing && !detail) return <LoadingNote />;
   return (
     <>
       <PageStyles />

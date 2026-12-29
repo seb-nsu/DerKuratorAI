@@ -5520,6 +5520,14 @@
    },
    "ModelUsageRow": {
     "properties": {
+     "cache_read_tokens": {
+      "title": "Cache Read Tokens",
+      "type": "integer"
+     },
+     "cache_write_tokens": {
+      "title": "Cache Write Tokens",
+      "type": "integer"
+     },
      "calls": {
       "title": "Calls",
       "type": "integer"
@@ -5551,6 +5559,8 @@
      "calls",
      "prompt_tokens",
      "completion_tokens",
+     "cache_read_tokens",
+     "cache_write_tokens",
      "cost_usd"
     ],
     "title": "ModelUsageRow",

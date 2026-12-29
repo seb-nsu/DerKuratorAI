@@ -4239,6 +4239,10 @@ export interface components {
         };
         /** ModelUsageRow */
         ModelUsageRow: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
             /** Calls */
             calls: number;
             /** Completion Tokens */

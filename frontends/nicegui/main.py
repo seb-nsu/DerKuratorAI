@@ -15,6 +15,8 @@ from frontends.nicegui import api, shell
 from frontends.nicegui.components import empty, page_header
 from frontends.nicegui.pages import sign_in
 
+PAGE_TIMEOUT_S = 60  # a page is built before it is sent; NiceGUI's own limit of 3 s turned a slow answer into an error page
+
 ASSETS = Path(__file__).resolve().parent / "assets"  # the logo (favicon)
 
 # page id -> module under frontends.nicegui.pages (same ids as the React routes)
@@ -35,11 +37,11 @@ def _page_renderer(page_id: str):
 def register_pages() -> None:
     app.add_static_files("/assets", str(ASSETS))
 
-    @ui.page("/sign-in", title="Sign in · DerKurator AI")
+    @ui.page("/sign-in", title="Sign in · DerKurator AI", response_timeout=PAGE_TIMEOUT_S)
     async def sign_in_page(next: str | None = None) -> None:
         await sign_in.render(next)
 
-    @ui.page("/", title="DerKurator AI")
+    @ui.page("/", title="DerKurator AI", response_timeout=PAGE_TIMEOUT_S)
     async def home() -> None:
         await shell.frame("overview", {}, _page_renderer("overview"))
 
@@ -50,7 +52,7 @@ def register_pages() -> None:
                 query = {k: v for k, v in request.query_params.items() if v}
                 await shell.frame(pid, query, _page_renderer(pid))
             return page
-        ui.page(f"/{page_id}", title="DerKurator AI")(make(page_id))
+        ui.page(f"/{page_id}", title="DerKurator AI", response_timeout=PAGE_TIMEOUT_S)(make(page_id))
 
 
 def storage_secret() -> str:
@@ -82,6 +84,24 @@ def storage_path():
     return Path(os.getenv("NICEGUI_STORAGE_PATH") or WRITE_DIR / "nicegui").resolve()
 
 
+class OwnImagesOnly:
+    """Images load only from this server. Texts written by a model are shown as Markdown; an image address in them
+    would otherwise be fetched at once and could carry portfolio figures to a foreign server."""
+
+    POLICY = (b"content-security-policy", b"img-src 'self' data: blob:")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        async def send_with_policy(message) -> None:
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []), self.POLICY]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_policy if scope["type"] == "http" else send)
+
+
 def build(api_app: FastAPI | None = None) -> FastAPI:
     """The API app with the NiceGUI pages mounted next to /api/v1."""
     from app.api.main import create_app
@@ -91,6 +111,7 @@ def build(api_app: FastAPI | None = None) -> FastAPI:
     api_app = api_app or create_app()
     if not os.getenv("API_BASE_URL"):
         api.use_asgi(api_app)
+    api_app.add_middleware(OwnImagesOnly)
     register_pages()
     ui.run_with(api_app, title="DerKurator AI", favicon=str(ASSETS / "logo.svg"),
                 storage_secret=storage_secret(), dark=None, session_middleware_kwargs=session_cookie())

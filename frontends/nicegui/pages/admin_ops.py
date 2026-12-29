@@ -149,7 +149,8 @@ async def finops(section: Section) -> None:
             rows = [{**r, "thinking": "yes" if r["thinking"] else "", "cost_usd": f"${r['cost_usd']:.4f}"}
                     for r in usage["by_model"]]
             table(rows, [("model", "model"), ("thinking", "thinking"), ("calls", "calls"),
-                         ("prompt_tokens", "prompt_tokens"), ("completion_tokens", "completion_tokens"),
+                         ("prompt_tokens", "prompt_tokens"), ("cache_read_tokens", "of these cached"),
+                         ("completion_tokens", "completion_tokens"),
                          ("cost_usd", "Cost (USD)")])
             if usage["thinking_share"] >= 0.5:
                 with ui.row().classes("items-center gap-1"):

@@ -3,6 +3,8 @@
 Usage source: every call through app/llm/client.py reports the token counts of the provider's response (agents,
 shadow crew, streamed paper, assistant, data quality, estimates, model tests).
 Prices (USD per 1M tokens) come from data/supported_models.json; models without a price count as "unpriced".
+`prompt_tokens` is always the whole prompt; the part read from or written to the provider's prompt cache is also
+counted on its own, because it has its own price.
 Never raises into the caller – cost tracking must not break an analysis.
 """
 from __future__ import annotations
@@ -73,6 +75,8 @@ class ModelUsage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cache_read_tokens: int = 0  # part of prompt_tokens
+    cache_write_tokens: int = 0  # part of prompt_tokens
     cost_usd: float = 0.0
     priced: bool = True
 
@@ -92,40 +96,72 @@ def resolve_model(model: str) -> tuple[str, Any]:
     return (spec.model_id if spec else model or "unknown"), spec
 
 
-def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
+def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int, cache_read_tokens: int = 0,
+                  cache_write_tokens: int = 0) -> float | None:
+    """`prompt_tokens` includes the cached tokens; without an own price they cost as much as any other input."""
     _, spec = resolve_model(model)
     if spec is None or spec.input_cost_per_1m is None or spec.output_cost_per_1m is None:
         return None
-    return (prompt_tokens * spec.input_cost_per_1m + completion_tokens * spec.output_cost_per_1m) / 1_000_000
+    price, read, write = spec.input_cost_per_1m, spec.cache_read_cost_per_1m, spec.cache_write_cost_per_1m
+    return ((prompt_tokens - cache_read_tokens - cache_write_tokens) * price
+            + cache_read_tokens * (price if read is None else read)
+            + cache_write_tokens * (price if write is None else write)
+            + completion_tokens * spec.output_cost_per_1m) / 1_000_000
+
+
+def _getter(usage: Any):
+    return usage.get if isinstance(usage, dict) else (lambda k, d=None: getattr(usage, k, d))
+
+
+def _count(value: Any) -> int:
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def cache_tokens(usage: Any) -> tuple[int, int]:
+    """(read, written) prompt-cache tokens: own fields at Anthropic, details of the prompt tokens at OpenAI."""
+    if usage is None:
+        return 0, 0
+    get = _getter(usage)
+    read, write = _count(get("cache_read_input_tokens")), _count(get("cache_creation_input_tokens"))
+    details = get("prompt_tokens_details")
+    if details is not None and not read and not write:
+        detail = _getter(details)
+        read, write = _count(detail("cached_tokens")), _count(detail("cache_write_tokens"))
+    return read, write
 
 
 def usage_tokens(usage: Any) -> tuple[int, int]:
-    """Extracts (prompt, completion) tokens from the usage shapes of OpenAI, Anthropic, Gemini and LangChain."""
+    """Extracts (prompt, completion) tokens from the usage shapes of OpenAI, Anthropic, Gemini and LangChain. The
+    prompt is the whole prompt: Anthropic's `input_tokens` leaves the cached tokens out, so they are added."""
     if usage is None:
         return 0, 0
-    get = usage.get if isinstance(usage, dict) else (lambda k, d=None: getattr(usage, k, d))
+    get = _getter(usage)
     for p_key, c_key in (("prompt_tokens", "completion_tokens"), ("input_tokens", "output_tokens"),
                          ("prompt_token_count", "candidates_token_count")):
         p, c = get(p_key), get(c_key)
         if p is not None or c is not None:
             try:
-                return int(p or 0), int(c or 0)
+                return int(p or 0) + (sum(cache_tokens(usage)) if p_key == "input_tokens" else 0), int(c or 0)
             except (TypeError, ValueError):
                 return 0, 0
     return 0, 0
 
 
-def record(model: str, prompt_tokens: int, completion_tokens: int, source: str = "") -> None:
+def record(model: str, prompt_tokens: int, completion_tokens: int, source: str = "",
+           cache: tuple[int, int] = (0, 0)) -> None:
+    """`cache`: how many of the prompt tokens were read from and written to the provider's prompt cache."""
     if not prompt_tokens and not completion_tokens:
         return
     try:
         key, _ = resolve_model(model)
-        cost = estimate_cost(key, prompt_tokens, completion_tokens)
+        cost = estimate_cost(key, prompt_tokens, completion_tokens, *cache)
         with _lock:
             entry = _usage.setdefault(key, ModelUsage())
             entry.calls += 1
             entry.prompt_tokens += prompt_tokens
             entry.completion_tokens += completion_tokens
+            entry.cache_read_tokens += cache[0]
+            entry.cache_write_tokens += cache[1]
             if cost is None:
                 entry.priced = False
             else:

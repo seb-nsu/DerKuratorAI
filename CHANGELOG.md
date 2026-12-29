@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   SteerCo pack section "Red projects and recommended countermeasures", the learning loop on Decision insights,
   `scripts/recovery_scan.py` for the scheduler and the business rules `recovery_*` (off by default:
   `recovery_enabled = 0`). The recommendation store `data/recovery.jsonl` is hash-chained.
+- **Price check for the model catalog.** `scripts/check_model_prices.py` compares the catalog with Langfuse's maintained
+  price list (MIT) and reports deviations, unknown models and an old check date; it never changes the catalog.
+- **Attack tests for the AI functions** (`tests/test_ai_attacks.py`, offline): prepared project name, a model that
+  follows the attacker, foreign projects and sessions, claimed rights.
+- **Prompt cache for Claude in the tool loop.** Cached tokens are counted and priced on their own (FinOps, call log).
 
 ### Removed
 - **Streamlit front end.** NiceGUI and React are the only front ends; both run on the HTTP API. Removed: the Streamlit
@@ -29,6 +34,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   logo moved to `frontends/nicegui/assets/`.
 
 ### Changed
+- **Models for 2027.** OpenAI ends gpt-4o and gpt-4o-mini on 2027-01-14: orchestrator and simulator now default to
+  `gpt-6-luna`; `claude-haiku-5-5` replaces `claude-haiku-4-5` in the environment files, `gemini-3.5-flash-lite`
+  replaces `gemini-2.5-flash` in the catalog. The client sends the reasoning effort that gpt-6-luna needs for tools,
+  gives Claude room for thinking, returns Gemini's thought signature and treats a refusal as an error, so the
+  rule-based fallback answers. The time limit of an agent now also ends a structured task (the orchestrator).
+  An `.env` or an environment file of your own that still names an ended model must be changed by hand.
+- **Prompts treat portfolio texts as data.** Every agent prompt says so, a project name cannot leave its table cell, and
+  the NiceGUI pages load images only from their own server.
+- **Waiting and errors in both front ends.** A hint after 15 seconds of loading, plain words when the server cannot be
+  reached, and typed text stays when an approval, a plan approval or a free-text what-if fails. React marks a value
+  outside its bounds once the field was left; very long names no longer push the page sideways.
 - **One start file for Windows (27.11.2026).** `Start.bat` creates the Python environment on the first start, installs
   the pinned dependencies and opens the browser; NiceGUI is the default, `Start.bat react` builds and starts React.
   `start_nicegui.bat` and `start_react.bat` only call `Start.bat`.

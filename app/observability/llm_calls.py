@@ -70,16 +70,18 @@ def _write(entry: dict[str, Any]) -> None:
 
 
 def record(model: str, provider: str, kind: str, duration_s: float, prompt_tokens: int, completion_tokens: int,
-           outcome: str, tool_calls: int = 0) -> dict[str, Any]:
-    """Writes one call. `kind`: chat | structured | stream; `outcome`: text | tool_calls | error:<Type>."""
+           outcome: str, tool_calls: int = 0, cache: tuple[int, int] = (0, 0)) -> dict[str, Any]:
+    """Writes one call. `kind`: chat | structured | stream; `outcome`: text | tool_calls | error:<Type>;
+    `cache`: prompt tokens read from and written to the provider's prompt cache."""
     from app.core.cost_tracker import estimate_cost
     from app.core.runtime_config import current_environment
 
-    cost = estimate_cost(model, prompt_tokens, completion_tokens)
+    cost = estimate_cost(model, prompt_tokens, completion_tokens, *cache)
     entry = {"timestamp": clock.stamp(),
              "environment": current_environment(), "caller": current_caller(), "model": model, "provider": provider,
              "kind": kind, "duration_s": round(duration_s, 3), "prompt_tokens": int(prompt_tokens),
-             "completion_tokens": int(completion_tokens), "cost_usd": None if cost is None else round(cost, 6),
+             "completion_tokens": int(completion_tokens), "cache_read_tokens": int(cache[0]),
+             "cache_write_tokens": int(cache[1]), "cost_usd": None if cost is None else round(cost, 6),
              "tool_calls": tool_calls, "outcome": outcome}
     with _lock:
         _recent.append(entry)

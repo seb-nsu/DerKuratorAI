@@ -2,7 +2,7 @@
 // small text blocks of the pages (caption, info callout, metric).
 import { useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../api/client";
-import { ErrorBox, Icon } from "../../components/ui";
+import { ErrorBox, Icon, LoadingNote } from "../../components/ui";
 
 export type Loaded<T> = { data?: T; error?: string };
 
@@ -24,7 +24,7 @@ export function useApi<T>(path: string | null): Loaded<T> | null {
 }
 
 export function Section<T>({ state, children }: { state: Loaded<T> | null; children: (data: T) => ReactNode }) {
-  if (!state) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (!state) return <LoadingNote />;
   if (state.error !== undefined) return <ErrorBox message={state.error} />;
   return <>{children(state.data as T)}</>;
 }

@@ -185,12 +185,15 @@ def _confirm_approve(proposal: dict, comment: str) -> None:
                 body = {"comment": comment.strip(), "override": False}
                 if override is not None:
                     body = {"comment": (reason.value or "").strip(), "override": True}
-                dialog.close()
+                yes.disable()
                 try:
                     outcome = await api.post(f"/proposals/{pid}/approve", body)
                 except api.ApiError as exc:
-                    notify("error", exc.message)
+                    notify("error", exc.message)  # the dialog stays open with the reason typed
                     return
+                finally:
+                    yes.enable()
+                dialog.close()
                 _reload("pending", outcome["kind"], outcome["message"])
             yes = ui.button(f"Confirm: {label.lower()}", icon=icon, on_click=go).props("unelevated color=primary")
         if override is not None:

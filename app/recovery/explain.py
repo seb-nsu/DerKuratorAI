@@ -101,6 +101,7 @@ def _llm_text(rec: dict[str, Any], facts_md: str) -> tuple[str | None, list[str]
     cfg = get_runtime_config()
     if not cfg.llm_available:
         return None, [], [], None
+    from app.crew.ask import FACTS_ARE_DATA
     from app.llm import client as llm_client
     from app.observability import llm_calls
 
@@ -108,7 +109,7 @@ def _llm_text(rec: dict[str, Any], facts_md: str) -> tuple[str | None, list[str]
     system = ("You explain a recovery recommendation of a project portfolio tool to a PMO. Use only the figures given. "
               "Do not calculate, rank or change any verdict or option. Name no person. Write 120 words at most. "
               "After the text, under the heading 'Ideas', list at most two further levers the facts suggest that "
-              "the option list does not contain, each starting with '[AI ESTIMATE]'.")
+              "the option list does not contain, each starting with '[AI ESTIMATE]'. " + FACTS_ARE_DATA)
     facts = mask_pii_data(facts_md)
     client = llm_client.client_for(model, purpose="recovery explanation")
     with llm_calls.caller("recovery"):

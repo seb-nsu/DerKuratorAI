@@ -25,7 +25,7 @@ import { api, ApiError, type Answer } from "../api/client";
 import type { components } from "../api/schema";
 import { tone } from "../theme";
 import { Markdown } from "./Markdown";
-import { ErrorBox, Icon } from "./ui";
+import { ErrorBox, Icon, SlowHint } from "./ui";
 
 export const CONSOLE_REQUEST_KEY = "dk.console.request";
 export const PLANNING_PREFILL_KEY = "dk.planning.prefill";
@@ -243,7 +243,7 @@ export function AskBox({ page, runId, proposalId, demandId, projectId, a, b, fil
           ))}
         </div>
       )}
-      {busy && <div className="muted row" role="status"><span className="spinner" aria-hidden="true" />Calculating ...</div>}
+      {busy && <div className="muted row" role="status"><span className="spinner" aria-hidden="true" />Calculating ...<SlowHint /></div>}
       {error && <ErrorBox message={error} />}
       {history.length === 0 ? (
         <div className="muted small">{meta.hint}</div>

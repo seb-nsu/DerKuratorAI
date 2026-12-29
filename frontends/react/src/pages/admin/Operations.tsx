@@ -174,7 +174,7 @@ export function FinOpsSection() {
             {usage.by_model.length > 0 && (
               <Table rows={usage.by_model.map((r) => ({ ...r, thinking: r.thinking ? "yes" : "", cost_usd: `$${r.cost_usd.toFixed(4)}` }))}
                 columns={[["model", "model"], ["thinking", "thinking"], ["calls", "calls"], ["prompt_tokens", "prompt_tokens"],
-                  ["completion_tokens", "completion_tokens"], ["cost_usd", "Cost (USD)"]]} />
+                  ["cache_read_tokens", "of these cached"], ["completion_tokens", "completion_tokens"], ["cost_usd", "Cost (USD)"]]} />
             )}
             {usage.thinking_share >= 0.5 && (
               <div className="row muted small"><Icon name="psychology" size={18} />

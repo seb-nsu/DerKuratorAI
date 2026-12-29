@@ -21,3 +21,4 @@
   animation: dk-spin 0.9s linear infinite; }
 @keyframes dk-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .dk-spinner { animation-duration: 3s; } }
+.dk-menu-list button { overflow-wrap: anywhere; } /* very long names stay in their card */

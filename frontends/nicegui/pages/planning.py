@@ -249,7 +249,7 @@ def _override_controls(verdict: str | None) -> tuple[ui.checkbox, ui.textarea]:
 async def _plan_card(p: dict, redraw: Callable[[], Awaitable[None]]) -> None:
     detail = await api.get(f"/planning/plans/{p['id']}")
 
-    async def decide(approve: bool, override: bool = False, reason: str = "") -> None:
+    async def decide(approve: bool, override: bool = False, reason: str = "") -> bool:
         action = "approve" if approve else "reject"
         body = {"comment": reason or comment.value or ""}
         if approve:
@@ -257,9 +257,11 @@ async def _plan_card(p: dict, redraw: Callable[[], Awaitable[None]]) -> None:
         answer = await parts.decision(f"/planning/plans/{p['id']}/{action}", body)
         if answer.get("kind") == "error":
             notify("error", answer["message"])
-            return
+            return False
+        dialog.close()
         notify(answer.get("kind", "success"), answer["message"])
         await redraw()
+        return True
 
     with ui.element("div").classes("dk-card w-full").style("height:auto"):
         with ui.row().classes("items-center gap-2"):
@@ -286,11 +288,9 @@ async def _plan_card(p: dict, redraw: Callable[[], Awaitable[None]]) -> None:
             override = _override_controls(detail.get("verdict")) if detail["requires_override"] else None
 
             async def confirm() -> None:
-                dialog.close()
-                if override:
-                    await decide(True, True, override[1].value or "")
-                else:
-                    await decide(True)
+                ok.disable()
+                if not await decide(True, bool(override), (override[1].value or "") if override else ""):
+                    ok.enable()  # refused: the dialog stays open with the reason typed
 
             with ui.row().classes("w-full no-wrap gap-2 q-mt-md"):
                 ok = ui.button("Confirm: approve the plan", icon="verified", on_click=confirm) \

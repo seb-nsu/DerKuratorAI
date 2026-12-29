@@ -5,7 +5,7 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError, session } from "../../api/client";
 import type { components } from "../../api/schema";
-import { Badge, ErrorBox, Icon } from "../../components/ui";
+import { Badge, ErrorBox, Icon, LoadingNote } from "../../components/ui";
 import type { Tone } from "../../theme";
 import "./planning.css";
 
@@ -340,6 +340,6 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
 
 export function Loading({ error, children }: { error: string | null; children: ReactNode | null }) {
   if (error) return <ErrorBox message={error} />;
-  return children === null ? <div className="muted" aria-busy="true">Loading …</div> : <>{children}</>;
+  return children === null ? <LoadingNote /> : <>{children}</>;
 }
 

@@ -2,7 +2,7 @@
 // comparisons, system log) and the quality area with the in-app system tests and their HTML report.
 import { useEffect, useState } from "react";
 import { api, ApiError, type Answer } from "../../api/client";
-import { Card, Icon, Kpi } from "../../components/ui";
+import { Card, Icon, Kpi, LoadingNote } from "../../components/ui";
 import { Callout, Caption, Details, Loaded, Pre, Rich, Table, getText, localStamp, useAct, useConsole, useLoad } from "./common";
 import { loadFiles } from "./Operations";
 
@@ -375,7 +375,7 @@ export function TestsSection() {
               <Details summary="Show test report" onOpen={() => void loadReport()}>
                 {/* the report renders its table with its own JS and CSS, kept isolated in the frame */}
                 {report ? <iframe title="Test report" srcDoc={report} className="adm-frame" sandbox="allow-scripts" />
-                  : <div className="muted" aria-busy="true">Loading …</div>}
+                  : <LoadingNote />}
               </Details>
             </>
           )}

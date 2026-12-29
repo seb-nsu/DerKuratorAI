@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError, type Answer } from "../api/client";
 import { usePageTitle, useWorkspace } from "../components/Shell";
-import { Card, ErrorBox, Icon, PageHeader } from "../components/ui";
+import { Card, ErrorBox, Icon, LoadingNote, PageHeader } from "../components/ui";
 import { CHANGE_COLUMNS, ProposalReport, type ProposalDetail } from "./approvals/ProposalReport";
 import {
   Caption, Confirm, DataTable, Dialog, FlashBox, Notice, PageStyles, type Flash,
@@ -55,12 +55,13 @@ export function Approvals() {
 
   const done: Done = useCallback((f) => {
     setFlash(f);
+    if (f?.kind === "error") return window.scrollTo({ top: 0 }); // nothing changed: selection and typed text stay
     setVersion((v) => v + 1);
     refresh();
   }, [refresh]);
 
   if (error) return <ErrorBox message={error} />;
-  if (!overview) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (!overview) return <LoadingNote />;
   const box = <FlashBox flash={flash} onClose={() => setFlash(null)} />;
   if (!overview.approver) {
     return (
@@ -120,7 +121,7 @@ function Pending({ done, linked }: { done: Done; linked: string | null }) {
   }, [picked]);
 
   if (error) return <ErrorBox message={error} />;
-  if (!list) return null;
+  if (!list) return <LoadingNote />;
   const pending = list.proposals;
   const rows = pending.map((p) => ({
     _key: p.id, Request: p.request || "–", Projects: projectsText(p, list.project_names),
@@ -203,17 +204,25 @@ function DecisionBar({ proposal, done }: { proposal: ProposalDetail; done: Done 
 function ApproveDialog({ proposal, comment, done, onClose }: { proposal: ProposalDetail; comment: string; done: Done; onClose: () => void }) {
   const [override, setOverride] = useState(false);
   const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const hints = proposal.decision;
   const [label, icon] = ACTIONS[hints.manual ? "handover" : "apply"];
   const changes = proposal.change_rows ?? [];
   const ready = !hints.needs_override || (override && !!reason.trim());
   const approve = async () => {
-    onClose();
+    setBusy(true);
+    setFailed(null);
     const body = hints.needs_override ? { comment: reason.trim(), override: true } : { comment: comment.trim(), override: false };
     try {
-      done(await api.post<{ kind: string; message: string }>(`/proposals/${proposal.id}/approve`, body));
+      const outcome = await api.post<{ kind: string; message: string }>(`/proposals/${proposal.id}/approve`, body);
+      if (outcome.kind === "error") return setFailed(outcome.message);
+      onClose();
+      done(outcome);
     } catch (e) {
-      done({ kind: "error", message: message(e) });
+      setFailed(message(e)); // the dialog stays open with the reason typed
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -240,9 +249,10 @@ function ApproveDialog({ proposal, comment, done, onClose }: { proposal: Proposa
           </label>
         </>
       )}
+      {failed && <ErrorBox message={failed} />}
       <div className="row" style={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
         <button onClick={onClose}>Cancel</button>
-        <button className="primary" disabled={!ready} onClick={() => void approve()}><Icon name={icon} />Confirm: {label.toLowerCase()}</button>
+        <button className="primary" disabled={!ready || busy} aria-busy={busy} onClick={() => void approve()}><Icon name={icon} />Confirm: {label.toLowerCase()}</button>
       </div>
     </Dialog>
   );
@@ -263,7 +273,7 @@ function Decided({ done }: { done: Done }) {
     if (picked) api.get<ProposalDetail>(`/proposals/${picked}`).then(setDetail, (e) => setError(message(e)));
   }, [picked]);
   if (error) return <ErrorBox message={error} />;
-  if (!list) return null;
+  if (!list) return <LoadingNote />;
   const decided = list.proposals;
   const rows = decided.map((p) => ({
     _key: p.id, Request: p.request || "–", Projects: projectsText(p, list.project_names),
@@ -319,7 +329,7 @@ function MyProposals({ done }: { done: Done }) {
     api.get<ProposalList>("/proposals", { view: "mine" }).then((l) => setMine(l.proposals), (e) => setError(message(e)));
   }, []);
   if (error) return <ErrorBox message={error} />;
-  if (!mine) return null;
+  if (!mine) return <LoadingNote />;
   const open = mine.filter((p) => p.status === "submitted");
   const [label, icon] = ACTIONS.withdraw;
   const withdraw = async () => {
@@ -399,7 +409,7 @@ function DelegationsView({ done }: { done: Done }) {
     }, (e) => setError(message(e)));
   }, []);
   if (error) return <ErrorBox message={error} />;
-  if (!data) return null;
+  if (!data) return <LoadingNote />;
   const rules = data.rules;
   const grant = async () => {
     try {

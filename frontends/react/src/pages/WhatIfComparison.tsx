@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Answer } from "../api/client";
 import { AskBox } from "../components/AskBox";
 import { PlotlyFigure } from "../components/PlotlyFigure";
-import { ErrorBox, Icon, PageHeader } from "../components/ui";
+import { ErrorBox, Icon, LoadingNote, PageHeader } from "../components/ui";
 import { PageLink } from "../components/Shell";
 import {
   Callout, Caption, DataTable, Dialog, Notice, Tabs, VerdictBadge, errorText, eur, num, useQueryParam, type Note,
@@ -118,7 +118,7 @@ export function WhatIfComparison() {
   }, [a, b, listing]);
 
   if (error) return <ErrorBox message={error} />;
-  if (!listing) return <div className="muted" aria-busy="true">Loading …</div>;
+  if (!listing) return <LoadingNote />;
   const header = <PageHeader title="What-if comparison" subtitle={`A/B comparison · ${saved.length} saved what-if(s) in your scope`}
     action={<PageLink to="console" icon="arrow_back" text="Back to the Steering Console" />} />;
   const savedList = <SavedList saved={saved} onDeleted={load} notify={setNote} />;
@@ -153,7 +153,7 @@ export function WhatIfComparison() {
       ) : compareError ? (
         <ErrorBox message={compareError} />
       ) : !comparison || !ca || !cb ? (
-        <div className="muted" aria-busy="true">Loading …</div>
+        <LoadingNote />
       ) : (
         <>
           <DataTable caption="Key figures A and B" rows={SUMMARY.map(([title, key]) => ({

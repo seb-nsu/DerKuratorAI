@@ -5,7 +5,7 @@ import { api, ApiError, type Answer } from "../api/client";
 import { AskBox } from "../components/AskBox";
 import { PageLink } from "../components/Shell";
 import { Markdown } from "../components/Markdown";
-import { ErrorBox, Icon, PageHeader } from "../components/ui";
+import { ErrorBox, Icon, PageHeader, SlowHint } from "../components/ui";
 import { tone } from "../theme";
 import { pct } from "./overview/format";
 import { Caption, Metric, Section, useApi } from "./overview/parts";
@@ -40,7 +40,7 @@ function InterpretationCard() {
     <section className="card">
       <div style={{ fontWeight: 700, marginBottom: 8 }}>Executive interpretation</div>
       {!state ? (
-        <div className="row muted" role="status"><span className="spinner" aria-hidden="true" />AI is interpreting the data risks ...</div>
+        <div className="row muted" role="status"><span className="spinner" aria-hidden="true" />AI is interpreting the data risks ...<SlowHint /></div>
       ) : (
         <Section state={state}>
           {(r) => (

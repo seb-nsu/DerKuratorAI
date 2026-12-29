@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { type Answer } from "../api/client";
 import { AskBox } from "../components/AskBox";
 import { PlotlyFigure } from "../components/PlotlyFigure";
-import { Badge, Card, Empty, ErrorBox, Icon, PageHeader } from "../components/ui";
+import { Badge, Card, Empty, ErrorBox, Icon, LoadingNote, PageHeader } from "../components/ui";
 import { eur, eurM, pct, short } from "./overview/format";
 import { Caption, Info, Metric, Section, useApi } from "./overview/parts";
 import { AlertBand, type RecList } from "./Recovery";
@@ -153,7 +153,7 @@ export function Overview() {
   const reserve = useApi<Reserve>(own === false && page?.data?.kpis ? "/overview/reserve" : null);
   const alerts = useApi<RecList>("/recovery/alerts");
 
-  if (!page) return <><PageHeader title="Overview" /><div className="muted" aria-busy="true">Loading …</div></>;
+  if (!page) return <><PageHeader title="Overview" /><LoadingNote /></>;
   if (page.error !== undefined || !page.data) return <><PageHeader title="Overview" /><ErrorBox message={page.error ?? ""} /></>;
   const data = page.data;
   return (

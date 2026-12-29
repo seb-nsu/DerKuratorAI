@@ -15,7 +15,7 @@ SECRET_PROMPT = "Cut the budget of Project Phoenix-Secret by 20 %"
 
 
 def _client(monkeypatch, usage=None, fail=False) -> OpenAIClient:
-    client = OpenAIClient("gpt-4o", "test-key", base_url="http://localhost:9/v1")
+    client = OpenAIClient("gpt-6-luna", "test-key", base_url="http://localhost:9/v1")
 
     def create(**kwargs):
         if fail:
@@ -36,9 +36,9 @@ def test_a_call_is_logged_with_figures_and_without_content(monkeypatch):
     with llm_calls.caller("simulator"):
         client.chat("system rules", [client.user(SECRET_PROMPT)])
     (entry,) = _lines()
-    assert entry["caller"] == "simulator" and entry["model"] == "gpt-4o" and entry["provider"] == "openai"
+    assert entry["caller"] == "simulator" and entry["model"] == "gpt-6-luna" and entry["provider"] == "openai"
     assert (entry["prompt_tokens"], entry["completion_tokens"], entry["outcome"]) == (1000, 200, "text")
-    assert entry["cost_usd"] == pytest.approx((1000 * 2.5 + 200 * 10) / 1_000_000)
+    assert entry["cost_usd"] == pytest.approx((1000 * 0.1 + 200 * 0.5) / 1_000_000)
     assert entry["duration_s"] >= 0 and entry["environment"]
     raw = logs.LLM_CALLS_LOG.read_text(encoding="utf-8")
     assert "Phoenix-Secret" not in raw and "answer text" not in raw and "system rules" not in raw
@@ -55,7 +55,7 @@ def test_a_failed_call_is_logged_and_still_raised(monkeypatch):
 def test_single_calls_are_named_by_their_purpose(monkeypatch):
     client = _client(monkeypatch)
     monkeypatch.setattr("app.llm.client.client_for", lambda model, purpose="": client)
-    assert complete("gpt-4o", "s", "q", purpose="assistant: project P-1") == "The answer text."
+    assert complete("gpt-6-luna", "s", "q", purpose="assistant: project P-1") == "The answer text."
     assert _lines()[0]["caller"] == "assistant"
 
 
@@ -131,10 +131,10 @@ class TestOpenTelemetryExport:
 
         monkeypatch.setattr(tracer, "_status", tracer.TracingStatus(True, "collector", "on"))
         monkeypatch.setattr(tracer, "_metrics", {n: Instrument(n) for n in ("tokens", "calls", "duration", "cost")})
-        entry = {"caller": "advisory", "model": "gpt-4o", "provider": "openai", "kind": "stream", "outcome": "text",
+        entry = {"caller": "advisory", "model": "gpt-6-luna", "provider": "openai", "kind": "stream", "outcome": "text",
                  "duration_s": 1.5, "prompt_tokens": 100, "completion_tokens": 50, "cost_usd": 0.001, "tool_calls": 0}
         tracer.record_llm_call(entry)
-        labels = {"caller": "advisory", "model": "gpt-4o", "provider": "openai"}
+        labels = {"caller": "advisory", "model": "gpt-6-luna", "provider": "openai"}
         assert ("tokens", 100, {**labels, "direction": "input"}) in recorded
         assert ("calls", 1, {**labels, "outcome": "text"}) in recorded and ("duration", 1.5, labels) in recorded
         assert ("cost", 0.001, labels) in recorded

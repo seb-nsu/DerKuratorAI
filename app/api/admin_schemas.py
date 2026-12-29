@@ -270,6 +270,8 @@ class ModelUsageRow(BaseModel):
     calls: int
     prompt_tokens: int
     completion_tokens: int
+    cache_read_tokens: int  # part of prompt_tokens, billed at the lower cache price
+    cache_write_tokens: int  # part of prompt_tokens
     cost_usd: float
 
 

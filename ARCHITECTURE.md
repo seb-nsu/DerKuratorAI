@@ -237,6 +237,11 @@ tasks in `app/crew/tasks.py`). Around it: `parser.py` (the deterministic offline
 checks), `paper.py` (offline paper, code-written sections, streamed advisory) and `verdict.py` (rule engine). Model per agent is configurable (OpenAI, Anthropic, Google), whitelisted in
 `data/supported_models.json`.
 
+Project names and other texts of the portfolio are untrusted: each prompt that shows them says that they are data, a
+name cannot leave its cell of the project table, and what a tool may touch is decided by the caller's scope, never by
+the model (`tests/test_ai_attacks.py` plays a model that follows the attacker). For Claude the tool loop marks the
+repeated beginning of the prompt for the prompt cache; cached tokens are counted and priced on their own.
+
 | Agent | Role | Computes? |
 |---|---|---|
 | **Orchestrator** | Splits the request into intents and routes them (skipped for guided scenarios) | No |

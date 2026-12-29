@@ -1,7 +1,7 @@
 /* Base styles; colours only through the --dk-* variables of theme.ts */
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
-body { background: var(--dk-background); color: var(--dk-text); font-family: var(--dk-font); font-size: 15px; line-height: 1.45; }
+body { background: var(--dk-background); color: var(--dk-text); font-family: var(--dk-font); font-size: 15px; line-height: 1.45; overflow-wrap: break-word; }
 :focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
 a { color: var(--dk-accent); }
 h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
@@ -61,6 +61,11 @@ button span { white-space: nowrap; }
 @media (max-width: 600px) { .kpi-value { font-size: 1.4rem; } .hide-phone { display: none; } }
 .center { min-height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; }
 .error { color: var(--dk-danger); }
+/* the hint below a loading note or a spinner: there from the start, shown after 15 seconds */
+.dk-slow { visibility: hidden; height: 0; overflow: hidden; animation: dk-slow 1ms 15s forwards; }
+@keyframes dk-slow { to { visibility: visible; height: auto; } }
+/* a value outside its bounds is marked only once the field was left */
+input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--dk-danger); box-shadow: 0 0 0 1px var(--dk-danger); }
 /* Overview, Data quality and the question box */
 h3 { font-size: 1.05rem; margin: 0 0 4px; font-weight: 700; }
 .stack { display: flex; flex-direction: column; gap: 12px; }

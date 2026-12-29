@@ -19,9 +19,10 @@ class FakeClient(ChatClient):
         self.chunks = list(chunks or [])
         self.calls: list[dict] = []
 
-    def chat(self, system, messages, tools=None, force_tool=None, max_tokens=4096, no_tools=False) -> Reply:
+    def chat(self, system, messages, tools=None, force_tool=None, max_tokens=4096, no_tools=False,
+             cache=False) -> Reply:
         self.calls.append({"system": system, "messages": [dict(m) for m in messages], "tools": tools,
-                           "force_tool": force_tool, "no_tools": no_tools})
+                           "force_tool": force_tool, "no_tools": no_tools, "cache": cache})
         if self.fail:
             raise RuntimeError("model down")
         return self.replies[min(len(self.calls) - 1, len(self.replies) - 1)]

@@ -3,7 +3,7 @@
 // validates them, so a field it refuses is reported with the API's own words.
 import { useEffect, useState } from "react";
 import { api, type Answer } from "../../api/client";
-import { ErrorBox, Icon } from "../../components/ui";
+import { ErrorBox, Icon, LoadingNote } from "../../components/ui";
 import { Caption, type Flash } from "./common";
 
 type Form = Answer<"/api/v1/projects/{project_id}/edit-form">;
@@ -107,7 +107,7 @@ export function EditForm({ pid, findings, done }: { pid: string; findings: Findi
     api.get<Form>(`/projects/${encodeURIComponent(pid)}/edit-form`).then(setForm, (e) => setError(e instanceof Error ? e.message : String(e)));
   }, [pid]);
   if (error) return <ErrorBox message={error} />;
-  if (!form) return null;
+  if (!form) return <LoadingNote />;
   return (
     <div>
       <h3 className="dk-h3">Edit master data – {pid}</h3>
