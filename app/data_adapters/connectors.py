@@ -149,8 +149,9 @@ class ExcelConnector(Connector):
         if not self.path.exists():
             raise DataSourceError(f"Excel file not found: {self.path}")
         try:
-            xls = pd.ExcelFile(self.path, engine="openpyxl")
-            return {name: pd.read_excel(xls, sheet_name=name, dtype=object) for name in xls.sheet_names}
+            # closed at once: Windows cannot replace an open file (write, restore of a snapshot)
+            with pd.ExcelFile(self.path, engine="openpyxl") as xls:
+                return {name: pd.read_excel(xls, sheet_name=name, dtype=object) for name in xls.sheet_names}
         except Exception as exc:
             raise DataSourceError(f"Excel file could not be read: {exc}") from exc
 

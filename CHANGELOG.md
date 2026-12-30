@@ -59,6 +59,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
   the actions, the Python and the React packages once a month, one pull request each; the job `test` scans the whole
   Git history for secrets (gitleaks, binary checked against its SHA-256) and names file and commit only.
 
+### Fixed
+- **Restoring a snapshot of an Excel source on Windows** no longer fails with "Access denied": the reader closes the
+  workbook instead of leaving it open until the garbage collector runs.
+
 ## [1.6.0] – 2026-11-09
 
 First release with the work of the `experiment/addon` branch (merged into `main` on 2026-11-01) and the decision
