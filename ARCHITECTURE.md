@@ -396,7 +396,7 @@ scenarios, chat sessions (hashed file names, 24 h retention), snapshots and per-
 
 ## Quality assurance
 
-- **Test suite** (`tests/`, 1,336 tests including 40 browser tests) – unit tests for the governance core, the tools and the verdict engine, API
+- **Test suite** (`tests/`, more than 1,400 tests including more than 40 browser tests) – unit tests for the governance core, the tools and the verdict engine, API
   tests for every route and Playwright browser tests against both front ends; no network, no API keys, all logs and data in temporary directories.
 - **Golden verdict cases** (`tests/test_verdict_golden.py`, `tests/golden/`) – 36 fixed scenarios on a synthetic
   portfolio with a fixed reference date, through the real pipeline without parser or LLM. They hit every verdict

@@ -40,8 +40,8 @@ permissions:
   contents: read
 
 env:
-  # Python 3.14 matches the tested environment of the pinned dependency set (3.14.6, see requirements.txt); the
-  # branch main stays on 3.12 until its CrewAI stack is replaced (chromadb does not run on 3.14).
+  # Python 3.14 matches the tested environment of the pinned dependency set (3.14.6, see requirements.txt),
+  # the container image and the dev container.
   PYTHON_VERSION: "3.14"
 
 jobs:
