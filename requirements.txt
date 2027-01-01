@@ -5,7 +5,7 @@
 plotly==7.3.0
 
 # HTTP API for the front ends (app/api)
-fastapi==0.168.5
+fastapi==0.170.1
 uvicorn==0.58.0
 httpx==0.29.0  # NiceGUI calls the API in-process; API tests
 nicegui==4.2.0  # NiceGUI front end (frontends/nicegui)
@@ -25,7 +25,7 @@ portalocker==4.5.0  # cross-process locks (data-source writes, proposal/scenario
 # Data & validation
 pydantic==2.14.4
 pandas==3.1.2
-numpy==2.5.5
+numpy==2.6.0
 scipy==1.18.1  # exact 0-1 programme of the value-optimal annual plan (HiGHS)
 openpyxl==3.1.5
 python-dotenv==1.2.5
